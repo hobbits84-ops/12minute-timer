@@ -82,7 +82,7 @@
     }
     .state { margin-top: 14px; color: var(--muted); font-weight: 700; }
     .modes, .controls { display: grid; gap: 10px; margin-top: 20px; }
-    .modes { grid-template-columns: repeat(3, 1fr); }
+    .modes { grid-template-columns: repeat(4, 1fr); }
     .mode {
       padding: 11px 6px;
       border-radius: 15px;
@@ -164,6 +164,7 @@
       </div>
 
       <div class="modes" aria-label="시간 선택">
+        <button class="mode" data-min="3">3분</button>
         <button class="mode" data-min="6">6분</button>
         <button class="mode active" data-min="12">12분</button>
         <button class="mode" data-min="20">20분</button>
