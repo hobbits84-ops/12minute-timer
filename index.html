@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>12분 타이머</title>
+  <style>
+    :root {
+      --bg: #111827;
+      --panel: rgba(255, 255, 255, 0.08);
+      --text: #f9fafb;
+      --muted: #cbd5e1;
+      --accent: #f59e0b;
+      --danger: #ef4444;
+      --ring: rgba(245, 158, 11, 0.25);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top, rgba(245, 158, 11, 0.22), transparent 38%),
+        linear-gradient(160deg, #0f172a, #111827 55%, #020617);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 18px;
+    }
+    button { font: inherit; border: 0; cursor: pointer; color: inherit; }
+    .app {
+      width: min(460px, 100%);
+      min-height: min(760px, 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    header { text-align: center; padding-top: 10px; }
+    h1 {
+      margin: 0;
+      font-size: clamp(34px, 9vw, 56px);
+      letter-spacing: -0.06em;
+      font-weight: 850;
+    }
+    .subtitle { margin-top: 8px; color: var(--muted); font-size: 16px; }
+    .timer-card {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 32px;
+      padding: 24px;
+      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(14px);
+    }
+    .circle-wrap {
+      position: relative;
+      width: min(330px, 76vw);
+      height: min(330px, 76vw);
+      margin: 0 auto;
+    }
+    svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+    .track { stroke: rgba(255, 255, 255, 0.12); }
+    .progress {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 12px var(--ring));
+      transition: stroke-dashoffset 0.25s linear, stroke 0.2s ease;
+    }
+    .center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+    .time {
+      font-size: clamp(58px, 16vw, 86px);
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      letter-spacing: -0.06em;
+    }
+    .state { margin-top: 14px; color: var(--muted); font-weight: 700; }
+    .modes, .controls { display: grid; gap: 10px; margin-top: 20px; }
+    .modes { grid-template-columns: repeat(3, 1fr); }
+    .mode {
+      padding: 11px 6px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-weight: 750;
+    }
+    .mode.active {
+      color: #111827;
+      background: var(--accent);
+      box-shadow: 0 0 0 5px var(--ring);
+    }
+    .controls { grid-template-columns: 2fr 1fr; }
+    .controls button { min-height: 58px; border-radius: 18px; font-weight: 850; font-size: 18px; }
+    .primary { background: var(--accent); color: #111827; }
+    .reset { background: rgba(255, 255, 255, 0.12); }
+    .notify {
+      width: 100%;
+      margin-top: 10px;
+      min-height: 44px;
+      border-radius: 14px;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-weight: 700;
+    }
+    .finish {
+      display: none;
+      margin-top: 18px;
+      padding: 14px;
+      text-align: center;
+      border-radius: 16px;
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.14);
+      font-weight: 750;
+    }
+    .finish.show { display: block; }
+    footer { text-align: center; color: #94a3b8; line-height: 1.6; font-size: 14px; }
+    .fullscreen {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: 14px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      font-size: 19px;
+    }
+    button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    @media (max-height: 720px) {
+      .app { min-height: 100%; }
+      .circle-wrap { width: min(250px, 65vw); height: min(250px, 65vw); }
+      .timer-card { padding: 18px; }
+      footer { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <button class="fullscreen" id="fullscreenBtn" title="전체 화면" aria-label="전체 화면">⛶</button>
+
+  <main class="app">
+    <header>
+      <h1>12분 타이머</h1>
+      <div class="subtitle">짧고 집중된 시간을 위한 타이머</div>
+    </header>
+
+    <section class="timer-card" aria-label="타이머">
+      <div class="circle-wrap">
+        <svg viewBox="0 0 220 220" aria-hidden="true">
+          <circle class="track" cx="110" cy="110" r="96" fill="none" stroke-width="14"></circle>
+          <circle id="progress" class="progress" cx="110" cy="110" r="96" fill="none" stroke-width="14"></circle>
+        </svg>
+        <div class="center">
+          <div>
+            <div id="time" class="time">12:00</div>
+            <div id="state" class="state" aria-live="polite">준비</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modes" aria-label="시간 선택">
+        <button class="mode" data-min="6">6분</button>
+        <button class="mode active" data-min="12">12분</button>
+        <button class="mode" data-min="20">20분</button>
+      </div>
+
+      <div class="controls">
+        <button id="startPause" class="primary">시작</button>
+        <button id="reset" class="reset">초기화</button>
+      </div>
+      <button id="notifyBtn" class="notify">🔔 알림 허용 · 소리 테스트</button>
+
+      <div id="finish" class="finish" role="status">시간이 끝났습니다. 마무리해 주세요!</div>
+    </section>
+
+    <footer>소리와 진동으로 종료를 알려드립니다.<br>화면을 켠 상태에서 사용해 주세요.</footer>
+  </main>
+
+  <script>
+    const timeEl = document.getElementById("time");
+    const stateEl = document.getElementById("state");
+    const startPauseBtn = document.getElementById("startPause");
+    const resetBtn = document.getElementById("reset");
+    const finishEl = document.getElementById("finish");
+    const progress = document.getElementById("progress");
+    const modes = document.querySelectorAll(".mode");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+    const notifyBtn = document.getElementById("notifyBtn");
+
+    const circumference = 2 * Math.PI * 96;
+    progress.style.strokeDasharray = circumference;
+
+    const testMode = new URLSearchParams(location.search).get("test") === "1";
+    let totalSeconds = testMode ? 3 : 12 * 60;
+    let remaining = totalSeconds;
+    let running = false;
+    let timerId = null;
+    let endAt = 0;
+    let audioCtx = null;
+
+    function format(seconds) {
+      const sec = Math.max(0, Math.ceil(seconds));
+      return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+    }
+
+    function updateUI() {
+      timeEl.textContent = format(remaining);
+      progress.style.strokeDashoffset = circumference * (1 - remaining / totalSeconds);
+      progress.style.stroke = remaining <= 60 && remaining > 0 ? "var(--danger)" : "var(--accent)";
+      stateEl.textContent = running ? (remaining <= 60 ? "마지막 1분" : "진행 중") : "준비";
+      document.title = `${format(remaining)} · 12분 타이머`;
+    }
+
+    async function unlockAudio() {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+      } catch {}
+    }
+
+    async function chime() {
+      await unlockAudio();
+      try {
+        const now = audioCtx.currentTime;
+        [
+          { offset: 0, frequency: 1046.5 },
+          { offset: 0.2, frequency: 1318.5 }
+        ].forEach(({ offset, frequency }) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.frequency.value = frequency;
+          gain.gain.setValueAtTime(0.001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.55);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.6);
+        });
+      } catch {}
+      navigator.vibrate?.([250, 120, 250, 120, 400]);
+    }
+
+    async function showSystemNotification() {
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("12분 타이머", { body: "시간이 끝났습니다. 마무리해 주세요!" });
+      }
+    }
+
+    async function finish() {
+      remaining = 0;
+      running = false;
+      clearInterval(timerId);
+      timerId = null;
+      startPauseBtn.textContent = "다시 시작";
+      stateEl.textContent = "종료";
+      finishEl.classList.add("show");
+      updateUI();
+      stateEl.textContent = "종료";
+      await chime();
+      await showSystemNotification();
+    }
+
+    function tick() {
+      if (!running) return;
+      remaining = (endAt - Date.now()) / 1000;
+      if (remaining <= 0) finish();
+      else updateUI();
+    }
+
+    async function startPause() {
+      finishEl.classList.remove("show");
+      if (remaining <= 0) remaining = totalSeconds;
+      await unlockAudio();
+      running = !running;
+      startPauseBtn.textContent = running ? "일시정지" : "계속";
+
+      if (running) {
+        endAt = Date.now() + remaining * 1000;
+        timerId = setInterval(tick, 250);
+      } else {
+        remaining = Math.max(0, (endAt - Date.now()) / 1000);
+        clearInterval(timerId);
+        timerId = null;
+      }
+      updateUI();
+    }
+
+    function reset() {
+      running = false;
+      clearInterval(timerId);
+      timerId = null;
+      remaining = totalSeconds;
+      startPauseBtn.textContent = "시작";
+      finishEl.classList.remove("show");
+      updateUI();
+    }
+
+    modes.forEach((button) => {
+      button.addEventListener("click", () => {
+        modes.forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        totalSeconds = testMode ? 3 : Number(button.dataset.min) * 60;
+        reset();
+      });
+    });
+
+    startPauseBtn.addEventListener("click", startPause);
+    resetBtn.addEventListener("click", reset);
+    notifyBtn.addEventListener("click", async () => {
+      if ("Notification" in window && Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+      await chime();
+      notifyBtn.textContent = Notification.permission === "granted"
+        ? "✓ 알림 허용됨 · 소리 다시 듣기"
+        : "🔔 소리 다시 듣기";
+    });
+    fullscreenBtn.addEventListener("click", async () => {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+      else await document.exitFullscreen?.();
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
